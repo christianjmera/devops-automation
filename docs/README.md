@@ -25,10 +25,10 @@ Documentación técnica de la plataforma centralizada de automatización DevOps 
 
 | Documento | Descripción | Estado |
 |---|---|---|
-| `08-workflows-centrales.md` | Orquestación con GitHub Actions | Planificado |
-| `09-scripts-compartidos.md` | Biblioteca de scripts Shell reutilizables | Planificado |
-| `10-repositorios-aplicaciones.md` | Integración de repositorios de aplicaciones | Planificado |
-| `11-pipeline-ci-java.md` | Compilación, pruebas y calidad de aplicaciones Java | Planificado |
+| `08-workflows-centrales.md` | Orquestación con GitHub Actions | En implementación |
+| `09-scripts-compartidos.md` | Biblioteca de scripts Shell reutilizables | En implementación |
+| `10-repositorios-aplicaciones.md` | Integración de repositorios de aplicaciones | En implementación |
+| `11-pipeline-ci-java.md` | Compilación, pruebas y calidad de aplicaciones Java | Script Maven implementado y validado localmente; integración con GitHub Actions pendiente |
 | `12-docker-y-harbor.md` | Construcción y publicación de imágenes | Planificado |
 
 ### 4. Despliegue y operación

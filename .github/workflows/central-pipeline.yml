@@ -19,6 +19,8 @@ jobs:
 
     outputs:
       source_repository: ${{ steps.validate.outputs.source_repository }}
+      source_owner: ${{ steps.validate.outputs.source_owner }}
+      source_repo: ${{ steps.validate.outputs.source_repo }}
       source_branch: ${{ steps.validate.outputs.source_branch }}
       commit_sha: ${{ steps.validate.outputs.commit_sha }}
       target_environment: ${{ steps.validate.outputs.target_environment }}
@@ -51,6 +53,10 @@ jobs:
             echo "ERROR: Invalid repository format"
             exit 1
           fi
+
+          # Separar propietario y nombre del repositorio.
+          SOURCE_OWNER="${SOURCE_REPOSITORY%%/*}"
+          SOURCE_REPO="${SOURCE_REPOSITORY#*/}"
 
           if [[ -z "$ALLOWED_SOURCE_REPOSITORIES" ]]; then
             echo "ERROR: ALLOWED_SOURCE_REPOSITORIES is not configured"
@@ -102,6 +108,8 @@ jobs:
 
           {
             echo "source_repository=$SOURCE_REPOSITORY"
+            echo "source_owner=$SOURCE_OWNER"
+            echo "source_repo=$SOURCE_REPO"
             echo "source_branch=$SOURCE_BRANCH"
             echo "commit_sha=$COMMIT_SHA"
             echo "target_environment=$TARGET_ENVIRONMENT"
@@ -137,14 +145,46 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Resolve automation repository
+        id: resolve-automation
+        shell: bash
+        env:
+          AUTOMATION_REPOSITORY: ${{ vars.AUTOMATION_REPOSITORY }}
+          AUTOMATION_REF: ${{ vars.AUTOMATION_REF }}
+          SOURCE_OWNER: ${{ needs.validate-event.outputs.source_owner }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$AUTOMATION_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "ERROR: Invalid AUTOMATION_REPOSITORY"
+            exit 1
+          fi
+
+          if [[ -z "$AUTOMATION_REF" ]]; then
+            echo "ERROR: AUTOMATION_REF is not configured"
+            exit 1
+          fi
+
+          AUTOMATION_OWNER="${AUTOMATION_REPOSITORY%%/*}"
+          AUTOMATION_REPO="${AUTOMATION_REPOSITORY#*/}"
+
+          if [[ "${AUTOMATION_OWNER,,}" != "${SOURCE_OWNER,,}" ]]; then
+            echo "ERROR: Application and automation repositories must have the same owner"
+            exit 1
+          fi
+
+          echo "automation_repo=$AUTOMATION_REPO" >> "$GITHUB_OUTPUT"
+
       - name: Generate temporary GitHub App token
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.GH_APP_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
-          owner: christianjmera
-          repositories: devops-java-demo
+          owner: ${{ needs.validate-event.outputs.source_owner }}
+          repositories: |
+            ${{ needs.validate-event.outputs.source_repo }}
+            ${{ steps.resolve-automation.outputs.automation_repo }}
           permission-contents: read
 
       - name: Checkout application source
@@ -178,3 +218,20 @@ jobs:
           # Mostrar la estructura inicial del proyecto.
           echo "Application files:"
           ls -la
+
+      - name: Checkout central automation repository
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ vars.AUTOMATION_REPOSITORY }}
+          ref: ${{ vars.AUTOMATION_REF }}
+          token: ${{ steps.app-token.outputs.token }}
+          path: automation-source
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Execute centralized Maven build
+        run: |
+          chmod +x automation-source/devops-files/sh-files/maven-build.sh
+
+          automation-source/devops-files/sh-files/maven-build.sh \
+            "$GITHUB_WORKSPACE/application-source"
