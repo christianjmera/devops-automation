@@ -42,7 +42,7 @@ echo "======================================"
 cd "$SOURCE_DIR"
 
 # Ejecutar limpieza, compilación, pruebas y verificaciones.
-./mvnw --batch-mode --no-transfer-progress clean verify
+./mvnw --verbose --batch-mode --no-transfer-progress clean verify
 
 echo "======================================"
 echo " MAVEN BUILD SUCCESSFUL"
